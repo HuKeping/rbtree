@@ -54,6 +54,25 @@ func (t *GenericRbtree[T]) Len() uint {
 	return t.count
 }
 
+// Height returns the number of nodes on the longest root-to-leaf path, counting
+// the root as level 1. An empty tree has height 0. A red-black tree keeps this
+// within 2*log2(n+1), so the value is also a cheap sanity check on the shape.
+func (t *GenericRbtree[T]) Height() int {
+	return t.height(t.root)
+}
+
+func (t *GenericRbtree[T]) height(node *genericNode[T]) int {
+	if node == t.nilNode {
+		return 0
+	}
+	left := t.height(node.left)
+	right := t.height(node.right)
+	if left > right {
+		return left + 1
+	}
+	return right + 1
+}
+
 // Insert adds a value to the tree. If the value already exists, it is not inserted.
 func (t *GenericRbtree[T]) Insert(value T) {
 	t.insert(&genericNode[T]{t.nilNode, t.nilNode, t.nilNode, RED, value})
@@ -79,6 +98,37 @@ func (t *GenericRbtree[T]) Get(key T) (T, bool) {
 // Contains reports whether the key exists in the tree.
 func (t *GenericRbtree[T]) Contains(key T) bool {
 	return t.search(key) != t.nilNode
+}
+
+// Successor returns the smallest value in the tree that is strictly greater than
+// key. The key itself does not have to be present, so this doubles as "the next
+// value after key"; it reports false when nothing is greater.
+func (t *GenericRbtree[T]) Successor(key T) (T, bool) {
+	var zero T
+	node := t.successorOf(key)
+	if node == t.nilNode {
+		return zero, false
+	}
+	return node.value, true
+}
+
+// successorOf walks down from the root and remembers the last value that was
+// greater than key: the deepest such node is the successor, whether or not key
+// is in the tree.
+func (t *GenericRbtree[T]) successorOf(key T) *genericNode[T] {
+	var candidate *genericNode[T]
+	for node := t.root; node != t.nilNode; {
+		if t.less(key, node.value) {
+			candidate = node
+			node = node.left
+		} else {
+			node = node.right
+		}
+	}
+	if candidate == nil {
+		return t.nilNode
+	}
+	return candidate
 }
 
 // Delete removes the value from the tree.
@@ -362,6 +412,12 @@ func (t *GenericRbtree[T]) delete(key T) (T, bool) {
 	return removed, true
 }
 
+// deleteFixup restores the red-black properties after a black node was removed.
+//
+// x is the node that took the removed node's place and carries an extra black.
+// The four cases mirror the insertion fixup: a red sibling is rotated first so
+// the sibling becomes black, then the sibling's children decide whether a
+// recolour is enough or a rotation has to move the extra black upwards.
 func (t *GenericRbtree[T]) deleteFixup(x *genericNode[T]) {
 	for x != t.root && x.color == BLACK {
 		if x == x.parent.left {

@@ -299,7 +299,9 @@ func (t *Rbtree) search(x *Node) *Node {
 	return p
 }
 
-//TODO: Need Document
+// successor returns the node that follows x in key order while assuming x is
+// present in the tree: the leftmost node of its right subtree, or the first
+// ancestor x is a left child of.
 func (t *Rbtree) successor(x *Node) *Node {
 	if x == t.NIL {
 		return t.NIL
@@ -318,7 +320,12 @@ func (t *Rbtree) successor(x *Node) *Node {
 	return y
 }
 
-//TODO: Need Document
+// delete removes the node matching key and returns a detached copy of it, or
+// NIL when the key is not in the tree.
+//
+// A node with two children is removed by moving its successor's item into its
+// place; the copy is taken before that move so the caller still gets the item it
+// asked to delete.
 func (t *Rbtree) delete(key *Node) *Node {
 	z := t.search(key)
 
@@ -369,6 +376,11 @@ func (t *Rbtree) delete(key *Node) *Node {
 	return ret
 }
 
+// deleteFixup restores the red-black properties after a black node was removed.
+//
+// x carries an extra black. A red sibling is rotated first so the sibling turns
+// black, then the sibling's children decide whether recolouring is enough or a
+// rotation has to move the extra black upwards.
 func (t *Rbtree) deleteFixup(x *Node) {
 	for x != t.root && x.Color == BLACK {
 		if x == x.Parent.Left {
@@ -423,4 +435,27 @@ func (t *Rbtree) deleteFixup(x *Node) {
 		}
 	}
 	x.Color = BLACK
+}
+
+// Successor returns the smallest item in the tree that is strictly greater than
+// item. The item itself does not have to be present, so this doubles as "the
+// next item after item"; it returns nil when nothing is greater.
+func (t *Rbtree) Successor(item Item) Item {
+	if item == nil {
+		return nil
+	}
+
+	var candidate *Node
+	for node := t.root; node != t.NIL; {
+		if item.Less(node.Item) {
+			candidate = node
+			node = node.Left
+		} else {
+			node = node.Right
+		}
+	}
+	if candidate == nil {
+		return nil
+	}
+	return candidate.Item
 }
