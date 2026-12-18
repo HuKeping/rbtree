@@ -11,6 +11,24 @@ package rbtree
 // Len returns number of nodes in the tree.
 func (t *Rbtree) Len() uint { return t.count }
 
+// Height returns the number of nodes on the longest root-to-leaf path, counting
+// the root as level 1. An empty tree has height 0.
+func (t *Rbtree) Height() int {
+	return t.height(t.root)
+}
+
+func (t *Rbtree) height(node *Node) int {
+	if node == nil || node == t.NIL {
+		return 0
+	}
+	left := t.height(node.Left)
+	right := t.height(node.Right)
+	if left > right {
+		return left + 1
+	}
+	return right + 1
+}
+
 // Insert func inserts a item as a new RED node
 func (t *Rbtree) Insert(item Item) {
 	if item == nil {
