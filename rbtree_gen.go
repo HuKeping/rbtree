@@ -78,12 +78,7 @@ func (t *GenericRbtree[T]) Contains(key T) bool {
 // Delete removes the value from the tree.
 // Returns the deleted value and true if it was present, zero value and false otherwise.
 func (t *GenericRbtree[T]) Delete(key T) (T, bool) {
-	var zero T
-	node := t.delete(key)
-	if node == t.nilNode {
-		return zero, false
-	}
-	return node.value, true
+	return t.delete(key)
 }
 
 // Min returns the minimum value in the tree.
@@ -310,12 +305,18 @@ func (t *GenericRbtree[T]) successor(x *genericNode[T]) *genericNode[T] {
 	return y
 }
 
-func (t *GenericRbtree[T]) delete(key T) *genericNode[T] {
+func (t *GenericRbtree[T]) delete(key T) (T, bool) {
 	z := t.search(key)
 
 	if z == t.nilNode {
-		return t.nilNode
+		var zero T
+		return zero, false
 	}
+
+	// Capture the removed value first: deleting a node with two children
+	// overwrites z.value with its successor, so reading it afterwards would
+	// report the successor instead of the key the caller asked to delete.
+	removed := z.value
 
 	var y *genericNode[T]
 	var x *genericNode[T]
@@ -352,7 +353,7 @@ func (t *GenericRbtree[T]) delete(key T) *genericNode[T] {
 
 	t.count--
 
-	return z
+	return removed, true
 }
 
 func (t *GenericRbtree[T]) deleteFixup(x *genericNode[T]) {
