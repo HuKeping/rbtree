@@ -202,3 +202,28 @@ The generic version provides:
 - **Better performance** - 14-31% faster in benchmarks
 - **Zero allocations** for `Get` operation
 - **Explicit success indication** via `(value, bool)` return
+
+### Ordering Without a Wrapper Type
+
+`NewGeneric` derives the ordering from the key type's `Less` method, which means
+even `int` needs a named type. When you would rather pass a comparison function
+(or order by one field of a struct), use `NewFunc`:
+
+```go
+// Plain built-in types, no wrapper type needed.
+ints := rbtree.NewFunc(func(a, b int) bool { return a < b })
+ints.Insert(3)
+
+type Person struct {
+	Name string
+	Age  int
+}
+
+// Order by any field, and keep several orders over the same type.
+byAge := rbtree.NewFunc(func(a, b Person) bool { return a.Age < b.Age })
+byName := rbtree.NewFunc(func(a, b Person) bool { return a.Name < b.Name })
+byAge.Insert(Person{Name: "amy", Age: 31})
+```
+
+`NewFunc` panics if the comparison function is nil. Both constructors return the
+same `GenericRbtree[T]`, so the rest of the API is identical.

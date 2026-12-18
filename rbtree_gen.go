@@ -13,14 +13,20 @@ type Lessable[T any] interface {
 
 // GenericRbtree is a Red-Black tree implementation using generics (Go 1.18+).
 // It provides the same functionality as Rbtree but with type safety.
-type GenericRbtree[T Lessable[T]] struct {
+//
+// Ordering comes from the tree, not from T: NewGeneric derives it from T's
+// Less method, NewFunc takes any comparison function, so plain int/string or a
+// struct ordered by one of its fields need no wrapper type. A zero
+// GenericRbtree is not usable; build one with NewGeneric or NewFunc.
+type GenericRbtree[T any] struct {
 	nilNode *genericNode[T]
 	root    *genericNode[T]
 	count   uint
+	less    func(a, b T) bool
 }
 
 // genericNode represents a node in the generic red-black tree.
-type genericNode[T Lessable[T]] struct {
+type genericNode[T any] struct {
 	left   *genericNode[T]
 	right  *genericNode[T]
 	parent *genericNode[T]
@@ -28,19 +34,19 @@ type genericNode[T Lessable[T]] struct {
 	value  T
 }
 
-// NewGeneric creates a new generic red-black tree.
+// NewGeneric creates a new generic red-black tree ordered by T's Less method.
 func NewGeneric[T Lessable[T]]() *GenericRbtree[T] {
-	return new(GenericRbtree[T]).Init()
+	return NewFunc(func(a, b T) bool { return a.Less(b) })
 }
 
-// Init initializes the generic red-black tree.
-func (t *GenericRbtree[T]) Init() *GenericRbtree[T] {
-	nilNode := &genericNode[T]{nil, nil, nil, BLACK, *new(T)}
-	return &GenericRbtree[T]{
-		nilNode: nilNode,
-		root:    nilNode,
-		count:   0,
+// NewFunc creates a tree ordered by the given comparison function, for types
+// that do not implement Less or that need more than one ordering.
+func NewFunc[T any](less func(a, b T) bool) *GenericRbtree[T] {
+	if less == nil {
+		panic("rbtree: NewFunc requires a non-nil less function")
 	}
+	nilNode := &genericNode[T]{color: BLACK}
+	return &GenericRbtree[T]{nilNode: nilNode, root: nilNode, less: less}
 }
 
 // Len returns the number of elements in the tree.
@@ -186,9 +192,9 @@ func (t *GenericRbtree[T]) insert(z *genericNode[T]) *genericNode[T] {
 
 	for x != t.nilNode {
 		y = x
-		if z.value.Less(x.value) {
+		if t.less(z.value, x.value) {
 			x = x.left
-		} else if x.value.Less(z.value) {
+		} else if t.less(x.value, z.value) {
 			x = x.right
 		} else {
 			return x
@@ -198,7 +204,7 @@ func (t *GenericRbtree[T]) insert(z *genericNode[T]) *genericNode[T] {
 	z.parent = y
 	if y == t.nilNode {
 		t.root = z
-	} else if z.value.Less(y.value) {
+	} else if t.less(z.value, y.value) {
 		y.left = z
 	} else {
 		y.right = z
@@ -276,9 +282,9 @@ func (t *GenericRbtree[T]) search(key T) *genericNode[T] {
 	p := t.root
 
 	for p != t.nilNode {
-		if p.value.Less(key) {
+		if t.less(p.value, key) {
 			p = p.right
-		} else if key.Less(p.value) {
+		} else if t.less(key, p.value) {
 			p = p.left
 		} else {
 			break
@@ -453,7 +459,7 @@ func (t *GenericRbtree[T]) ascend(x *genericNode[T], pivot T, iterator func(T) b
 		return true
 	}
 
-	if !x.value.Less(pivot) {
+	if !t.less(x.value, pivot) {
 		if !t.ascend(x.left, pivot, iterator) {
 			return false
 		}
@@ -470,7 +476,7 @@ func (t *GenericRbtree[T]) descend(x *genericNode[T], pivot T, iterator func(T) 
 		return true
 	}
 
-	if !pivot.Less(x.value) {
+	if !t.less(pivot, x.value) {
 		if !t.descend(x.right, pivot, iterator) {
 			return false
 		}
@@ -487,10 +493,10 @@ func (t *GenericRbtree[T]) ascendRange(x *genericNode[T], ge, lt T, iterator fun
 		return true
 	}
 
-	if !x.value.Less(lt) {
+	if !t.less(x.value, lt) {
 		return t.ascendRange(x.left, ge, lt, iterator)
 	}
-	if x.value.Less(ge) {
+	if t.less(x.value, ge) {
 		return t.ascendRange(x.right, ge, lt, iterator)
 	}
 
