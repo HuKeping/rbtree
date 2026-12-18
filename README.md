@@ -2,9 +2,16 @@
 
 This is an implementation of Red-Black tree written by Golang which does **not** support `duplicate keys`.
 
+Requires **Go 1.18 or later**: the generic API relies on type parameters, and
+`go.mod` declares `go 1.18`. The legacy `Rbtree` API is unchanged.
+
 ## Installation
 
-With a healthy Go language installed, simply run `go get github.com/HuKeping/rbtree`
+With Go 1.18 or later installed, simply run:
+
+```sh
+go get github.com/HuKeping/rbtree
+```
 
 ## Example
 All you have to do is to implement a comparison function `Less() bool` for your Item
@@ -190,7 +197,7 @@ func main() {
 
 | Operation | Legacy (`Rbtree`) | Generic (`GenericRbtree[T]`) |
 |-----------|-------------------|------------------------------|
-| Create | `rbtree.New()` | `rbtree.NewGeneric[T]()` |
+| Create | `rbtree.New()` | `rbtree.NewGeneric[T]()` / `rbtree.NewFunc(less)` |
 | Get | `Get(key) Item` | `Get(key) (T, bool)` |
 | Delete | `Delete(key) Item` | `Delete(key) (T, bool)` |
 | Min/Max | `Min() Item` | `Min() (T, bool)` |
@@ -199,7 +206,8 @@ func main() {
 
 The generic version provides:
 - **Compile-time type safety** - no runtime type assertions
-- **Better performance** - 14-31% faster in benchmarks
+- **Better performance** - roughly 25-55% faster in re-measurement; run
+  `go test -bench .` on your machine, since absolute numbers depend on the CPU
 - **Zero allocations** for `Get` operation
 - **Explicit success indication** via `(value, bool)` return
 
